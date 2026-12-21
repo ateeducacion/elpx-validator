@@ -1,3 +1,4 @@
+const { resetAppModules } = require('./support/modules');
 const fs = require('fs');
 const path = require('path');
 
@@ -6,7 +7,7 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const pkg = require('../package.json');
 
 function load() {
-    jest.resetModules();
+    resetAppModules();
     document.documentElement.innerHTML = html.replace(/<script[\s\S]*?<\/script>/g, '');
     localStorage.clear();
     // jsdom has no layout: dialogs only need to record that they were opened and closed.

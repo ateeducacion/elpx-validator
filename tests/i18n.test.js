@@ -1,9 +1,10 @@
+const { resetAppModules } = require('./support/modules');
 const path = require('path');
 
 const MODULE_PATH = path.resolve(__dirname, '../js/i18n/index.js');
 
 function loadI18n() {
-    jest.resetModules();
+    resetAppModules();
     return require(MODULE_PATH);
 }
 
