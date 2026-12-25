@@ -2,7 +2,7 @@
 name: elpx-validator
 description: Validates eXeLearning packages (.elpx, and legacy .elp) and reports what is wrong with them — broken ZIP or XML, missing or duplicated page ids, navigation cycles, unknown or malformed iDevices, missing, orphaned or wrongly cased resource files — and can evaluate the EDIA quality criteria for open educational resources. Use when a user asks whether an .elpx file is valid, why eXeLearning will not open or import a project, wants a package checked before publishing, or asks about EDIA criteria for a resource.
 license: AGPL-3.0-or-later
-compatibility: Needs Node.js 22+ and network access for `npx` on first use (or the elpx-validator CLI already installed). Works offline afterwards.
+compatibility: Requires Node.js 22+ and a reviewed local installation of elpx-validator.
 ---
 
 # elpx-validator
@@ -20,7 +20,7 @@ iDevice and every resource reference, and gives each problem a stable rule code.
 
 ## Workflow
 
-1. Run `npx -y elpx-validator "<file.elpx>" --json` (or `elpx-validator …` if installed).
+1. Run `node ./node_modules/elpx-validator/bin/elpx-validator.js "<file.elpx>" --json`. Verify the package against the lockfile first. Stop if missing. Never install a package implicitly to inspect an untrusted file.
    Exit status: `0` valid, `1` invalid, `2` the command could not run (message on stderr).
    Add `--strict` when warnings should also count as failure, as in a CI check.
 2. Read the JSON:
@@ -37,7 +37,7 @@ iDevice and every resource reference, and gives each problem a stable rule code.
 3. Summarize for the user: the verdict first, then errors, then warnings, each with its code, what
    it means and the `suggestion`. Group repeated codes (for example ten `ASSET002` orphaned files)
    instead of listing each. Mention `info` findings only when asked or when they explain something.
-4. For a report to keep, write one with `npx -y elpx-validator "<file>" --lang es -o "<report>.txt"`
+4. For a report to keep, write one with `node ./node_modules/elpx-validator/bin/elpx-validator.js "<file>" --lang es -o "<report>.txt"`
    (`--lang en` for English; `--all` includes informational findings).
 
 Several files can be given at once; with `--json` the output is then an array of reports.
