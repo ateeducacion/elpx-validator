@@ -102,7 +102,7 @@
         },
         PKG011: {
             code: 'PKG011',
-            severity: SEVERITY.WARNING,
+            severity: SEVERITY.ERROR,
             category: CATEGORY.PACKAGE,
             message: 'Absolute path in archive'
         },

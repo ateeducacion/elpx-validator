@@ -70,3 +70,12 @@ test.each([
     expect(result.pages.length).toBe(c.expected.pages);
     expect(codes(result.findings, 'info')).toContain(code);
 });
+
+// Packages that a platform must refuse. eXeLearning opens them, so this only covers what a rule already sees.
+test.each([
+    ['hostile/server-script', 'warning', 'PKG012', 'libs/shell.php'],
+    ['hostile/false-size', 'error', 'PKG024', 'content/resources/zeros.txt']
+])('%s gives the %s %s', async (id, severity, code, path) => {
+    const { findings } = await validateBuffer(readCorpusFile(`${id}.elpx`));
+    expect(findings).toContainEqual(expect.objectContaining({ severity, code, location: { path } }));
+});
