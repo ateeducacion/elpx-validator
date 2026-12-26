@@ -49,9 +49,123 @@
         /* ================================================================== */
 
         /**
+         * Load a package the way eXeLearning opens it: out of the only folder of the ZIP, and out
+         * of the only package at its root. The result also has what JSZip leaves out, for
+         * runFullValidation(): `packageFindings`, with the repeated entries and the wrappers.
+         *
+         * @param {Function} JSZip - The JSZip constructor.
+         * @param {ArrayBuffer|Uint8Array} data - The bytes of the file.
+         * @returns {Promise<object>} A JSZip instance.
+         */
+        async function loadPackage(JSZip, data) {
+            var zip = await loadZip(JSZip, data);
+            unwrapFolder(zip);
+            if (zip.file('content.xml') || zip.file('contentv3.xml')) return zip;
+
+            var nested = Object.keys(zip.files).filter(function (name) {
+                return !zip.files[name].dir && name.indexOf('/') === -1 && /\.elpx?$/i.test(name);
+            });
+            if (nested.length !== 1) return zip;
+            // Only one level, as eXeLearning does.
+            var inner = await loadZip(JSZip, await zip.file(nested[0]).async('uint8array'));
+            // What is wrong in the outer ZIP counts too; PKG022 is among it.
+            inner.packageFindings = zip.packageFindings
+                .concat(packageRules.validatePackage(zip.files, 'unknown').findings)
+                .concat(inner.packageFindings);
+            return inner;
+        }
+
+        /** JSZip keeps the last of the entries with one name: note the repeated ones as it adds them. */
+        async function loadZip(JSZip, data) {
+            var zip = new JSZip();
+            var seen = new Set();
+            var repeated = new Set();
+            var addFile = zip.file;
+            zip.file = function (name, content, options) {
+                if (arguments.length > 1 && !options.dir) {
+                    if (seen.has(name)) repeated.add(name);
+                    seen.add(name);
+                }
+                return addFile.apply(this, arguments);
+            };
+            await zip.loadAsync(data);
+            delete zip.file; // back to the one of the prototype
+            zip.packageFindings = Array.from(repeated).map(function (name) {
+                return rulesModule.createFinding('PKG023', {
+                    details: 'The ZIP has more than one entry for "' + name + '".',
+                    location: { path: name },
+                    suggestion:
+                        'Each program may read a different one. Open the project in eXeLearning, check it and save it again.'
+                });
+            });
+            return zip;
+        }
+
+        function unwrapFolder(zip) {
+            var names = Object.keys(zip.files);
+            var folder = names.length ? names[0].split('/')[0] + '/' : '';
+            var isWrapped = names.every(function (name) {
+                return name.indexOf(folder) === 0;
+            });
+            if (!names.length || !isWrapped) return;
+            names.forEach(function (name) {
+                var entry = zip.files[name];
+                delete zip.files[name];
+                entry.name = name.slice(folder.length);
+                if (entry.name) zip.files[entry.name] = entry;
+            });
+            zip.packageFindings.push(
+                rulesModule.createFinding('PKG025', {
+                    details: 'All the files are inside the folder "' + folder + '".',
+                    evidence: { folder: folder },
+                    suggestion: 'eXeLearning opens it, but other programs expect content.xml at the root of the ZIP.'
+                })
+            );
+        }
+
+        var CRC_TABLE = Array.from({ length: 256 }, function (_, n) {
+            for (var k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+            return n;
+        });
+
+        function crc32(bytes) {
+            var crc = -1;
+            for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+            return ~crc;
+        }
+
+        /** Files whose bytes do not match the CRC the ZIP has for them. JSZip reads them without a word. */
+        async function findDamagedFiles(zipFiles) {
+            var findings = [];
+            // One at a time: only one file is in memory unpacked.
+            for (var name of Object.keys(zipFiles)) {
+                var entry = zipFiles[name];
+                // Entries added by hand (not read from a ZIP) have no CRC yet.
+                if (entry.dir || !entry._data || typeof entry._data.crc32 !== 'number') continue;
+                var isDamaged;
+                try {
+                    isDamaged = crc32(await entry.async('uint8array')) !== (entry._data.crc32 | 0);
+                } catch {
+                    isDamaged = true;
+                }
+                if (isDamaged) {
+                    findings.push(
+                        rulesModule.createFinding('PKG024', {
+                            details: 'The contents of "' + name + '" do not match their checksum in the ZIP.',
+                            location: { path: name },
+                            suggestion: 'The file was damaged. Get another copy of the package, or replace this file.'
+                        })
+                    );
+                }
+            }
+            return findings;
+        }
+
+        /**
          * Run the full validation pipeline on a loaded ZIP.
          *
-         * @param {object} zip      - A JSZip instance.
+         * @param {object} zip      - A JSZip instance, better from loadPackage(): JSZip alone hides
+         *                            repeated entries and does not open wrapped packages.
          * @param {object} [opts]   - Optional settings.
          * @returns {Promise<object>} The complete validation report.
          */
@@ -86,7 +200,11 @@
             }
 
             var pkgResult = packageRules.validatePackage(zipFiles, report.format);
-            report.findings = report.findings.concat(pkgResult.findings);
+            report.findings = report.findings.concat(
+                zip.packageFindings || [],
+                pkgResult.findings,
+                await findDamagedFiles(zipFiles)
+            );
             report.packageInfo = pkgResult.packageInfo;
 
             var elpxManifest = zip.file('libs/elpx-manifest.js');
@@ -126,6 +244,17 @@
                 );
                 tallyFindings(report);
                 return report;
+            }
+
+            if (report.format === 'elpx' && !isUtf8(await manifestFile.async('uint8array'))) {
+                report.findings.push(
+                    rulesModule.createFinding('XML009', {
+                        details:
+                            'content.xml has bytes that are not UTF-8, so some letters are lost when it is opened.',
+                        location: { path: 'content.xml' },
+                        suggestion: 'Save content.xml as UTF-8, or export the project again from eXeLearning.'
+                    })
+                );
             }
 
             var parseResult = xmlRules.parseAndValidateXml(xmlString);
@@ -262,6 +391,15 @@
 
             tallyFindings(report);
             return report;
+        }
+
+        function isUtf8(bytes) {
+            try {
+                new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+                return true;
+            } catch {
+                return false;
+            }
         }
 
         function tallyFindings(report) {
@@ -700,6 +838,7 @@
 
         return {
             // New structured API
+            loadPackage: loadPackage,
             runFullValidation: runFullValidation,
 
             // Sub-modules (for direct access)
