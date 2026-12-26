@@ -172,6 +172,24 @@
             category: CATEGORY.PACKAGE,
             message: 'Package nested inside the ZIP'
         },
+        PKG023: {
+            code: 'PKG023',
+            severity: SEVERITY.ERROR,
+            category: CATEGORY.PACKAGE,
+            message: 'Repeated entry in the ZIP'
+        },
+        PKG024: {
+            code: 'PKG024',
+            severity: SEVERITY.ERROR,
+            category: CATEGORY.PACKAGE,
+            message: 'Damaged file in the ZIP'
+        },
+        PKG025: {
+            code: 'PKG025',
+            severity: SEVERITY.INFO,
+            category: CATEGORY.PACKAGE,
+            message: 'Package wrapped in a folder'
+        },
 
         /* XML / schema --------------------------------------------------- */
         XML001: { code: 'XML001', severity: SEVERITY.ERROR, category: CATEGORY.XML, message: 'XML is not well-formed' },
@@ -217,6 +235,12 @@
             category: CATEGORY.XML,
             message: 'Unknown root child element'
         },
+        XML009: {
+            code: 'XML009',
+            severity: SEVERITY.ERROR,
+            category: CATEGORY.XML,
+            message: 'content.xml is not valid UTF-8'
+        },
 
         /* Navigation / structure ----------------------------------------- */
         NAV001: {
@@ -246,7 +270,7 @@
         },
         NAV006: {
             code: 'NAV006',
-            severity: SEVERITY.ERROR,
+            severity: SEVERITY.WARNING, // eXeLearning opens the project
             category: CATEGORY.NAVIGATION,
             message: 'Dangling parent page reference'
         },

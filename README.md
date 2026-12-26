@@ -151,15 +151,15 @@ Each finding includes:
 
 ## Validation Rule Catalog
 
-| Code Range              | Category      | Examples                                                                                                                                        |
-| ----------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PKG001`–`PKG022`       | Package       | Missing files, path traversal, suspicious names, missing/invalid `screenshot.png`, legacy v3 UUID-pattern subfolders under `content/resources/` |
-| `XML001`–`XML008`       | XML/Schema    | Malformed XML, wrong root, namespace, ordering                                                                                                  |
-| `NAV001`–`NAV022`       | Navigation    | Missing IDs, duplicates, cycles, containment                                                                                                    |
-| `META001`–`META006`     | Metadata      | Missing/invalid odeId, odeVersionId, title                                                                                                      |
-| `IDEV001`–`IDEV008`     | iDevice       | Unknown types, parse errors, missing assets/URLs                                                                                                |
-| `ASSET001`–`ASSET005`   | Asset         | Missing, orphaned, path traversal, casing                                                                                                       |
-| `COMPAT001`–`COMPAT002` | Compatibility | Legacy/modern format detection                                                                                                                  |
+| Code Range              | Category      | Examples                                                                                                                                                                     |
+| ----------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PKG001`–`PKG025`       | Package       | Missing files, repeated or damaged entries, path traversal, suspicious names, missing/invalid `screenshot.png`, legacy v3 UUID-pattern subfolders under `content/resources/` |
+| `XML001`–`XML009`       | XML/Schema    | Malformed XML, wrong encoding, wrong root, namespace, ordering                                                                                                               |
+| `NAV001`–`NAV022`       | Navigation    | Missing IDs, duplicates, cycles, containment                                                                                                                                 |
+| `META001`–`META006`     | Metadata      | Missing/invalid odeId, odeVersionId, title                                                                                                                                   |
+| `IDEV001`–`IDEV008`     | iDevice       | Unknown types, parse errors, missing assets/URLs                                                                                                                             |
+| `ASSET001`–`ASSET005`   | Asset         | Missing, orphaned, path traversal, casing                                                                                                                                    |
+| `COMPAT001`–`COMPAT002` | Compatibility | Legacy/modern format detection                                                                                                                                               |
 
 ---
 

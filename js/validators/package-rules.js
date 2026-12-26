@@ -245,8 +245,13 @@
             );
         });
 
+        // JSZip cleans the names ("../a" is listed as "a") and keeps the one in the archive here.
+        var archiveNames = fileNames.map(function (name) {
+            return zipFiles[name].unsafeOriginalName || name;
+        });
+
         // Check for path traversal
-        fileNames.forEach(function (name) {
+        archiveNames.forEach(function (name) {
             if (/\.\.[\\/]/.test(name) || /[\\/]\.\.[\\/]/.test(name) || /[\\/]\.\.$/.test(name)) {
                 findings.push(
                     createFinding('PKG010', {
@@ -260,7 +265,7 @@
         });
 
         // Check for absolute paths
-        fileNames.forEach(function (name) {
+        archiveNames.forEach(function (name) {
             if (/^[A-Za-z]:[\\/]/.test(name) || (name.startsWith('/') && name.length > 1)) {
                 findings.push(
                     createFinding('PKG011', {
@@ -383,7 +388,7 @@
                     createFinding('PKG022', {
                         details: 'The ZIP is not a package itself: it contains "' + nested[0] + '".',
                         evidence: { packages: nested },
-                        suggestion: 'eXeLearning opens the nested package. Extract it to validate it.'
+                        suggestion: 'eXeLearning opens the nested package.'
                     })
                 );
             }

@@ -1107,7 +1107,7 @@
         var zip;
         try {
             var arrayBuffer = await file.arrayBuffer();
-            zip = await window.JSZip.loadAsync(arrayBuffer);
+            zip = await validator.loadPackage(window.JSZip, arrayBuffer);
             currentZip = zip;
             setChecklistStatus(
                 'check-zip',
