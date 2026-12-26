@@ -190,6 +190,24 @@
             category: CATEGORY.PACKAGE,
             message: 'Package wrapped in a folder'
         },
+        PKG026: {
+            code: 'PKG026',
+            severity: SEVERITY.WARNING,
+            category: CATEGORY.PACKAGE,
+            message: 'Too many nested folders'
+        },
+        PKG027: {
+            code: 'PKG027',
+            severity: SEVERITY.WARNING,
+            category: CATEGORY.PACKAGE,
+            message: 'Symbolic link in the ZIP'
+        },
+        PKG028: {
+            code: 'PKG028',
+            severity: SEVERITY.WARNING,
+            category: CATEGORY.PACKAGE,
+            message: 'File that grows too much when extracted'
+        },
 
         /* XML / schema --------------------------------------------------- */
         XML001: { code: 'XML001', severity: SEVERITY.ERROR, category: CATEGORY.XML, message: 'XML is not well-formed' },

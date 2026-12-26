@@ -1,8 +1,9 @@
 // The shared corpus of .elpx packages (https://github.com/ateeducacion/elpx-test-corpus), with the
 // result each one is expected to give.
-const { loadIndex, readCorpusFile } = require('elpx-test-corpus');
+const { loadEntryNames, loadIndex, readCorpusFile } = require('elpx-test-corpus');
 
 const { validateBuffer } = require('../js/cli');
+const { validatePackage } = require('../js/validators/package-rules');
 
 const index = loadIndex();
 
@@ -71,11 +72,31 @@ test.each([
     expect(codes(result.findings, 'info')).toContain(code);
 });
 
-// Packages that a platform must refuse. eXeLearning opens them, so this only covers what a rule already sees.
-test.each([
-    ['hostile/server-script', 'warning', 'PKG012', 'libs/shell.php'],
-    ['hostile/false-size', 'error', 'PKG024', 'content/resources/zeros.txt']
-])('%s gives the %s %s', async (id, severity, code, path) => {
-    const { findings } = await validateBuffer(readCorpusFile(`${id}.elpx`));
-    expect(findings).toContainEqual(expect.objectContaining({ severity, code, location: { path } }));
+// Packages that a platform must refuse. eXeLearning opens them, so they are warnings unless the ZIP is wrong.
+const HOSTILE = {
+    SERVER_SCRIPT: ['warning', 'PKG012'],
+    SERVER_CONFIG: ['warning', 'PKG012'],
+    PATH_TOO_DEEP: ['warning', 'PKG026'],
+    SYMLINK: ['warning', 'PKG027'],
+    COMPRESSION_BOMB: ['warning', 'PKG028'],
+    FALSE_SIZE: ['error', 'PKG024']
+};
+
+test.each(index.hostile.map((h) => [h.id, h]))('%s is reported once with its own rule', async (_, h) => {
+    const [severity, code] = HOSTILE[h.expected.refuse];
+    expect(codes(await validate(h), severity).filter((c) => c === code)).toEqual([code]);
+});
+
+test.each(index.cases.filter((c) => c.category === 'valid').map((c) => [c.id, c]))(
+    '%s gives no warning of a hostile package',
+    async (_, c) => {
+        const found = (await validate(c)).map((f) => f.code);
+        expect(found.filter((code) => /^PKG0(12|26|27|28)$/.test(code))).toEqual([]);
+    }
+);
+
+test.each(loadEntryNames().names.filter((n) => n.refuse !== 'UNSAFE_PATH'))('the name $name: $why', (n) => {
+    const { findings } = validatePackage({ [n.name]: { dir: false } }, 'elpx');
+    const found = findings.map((f) => f.code).filter((code) => /^PKG0(12|26)$/.test(code));
+    expect(found).toEqual(n.refuse ? [HOSTILE[n.refuse][1]] : []);
 });

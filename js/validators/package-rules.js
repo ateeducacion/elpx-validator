@@ -52,8 +52,23 @@
         /\.bat$/i,
         /\.cmd$/i,
         /\.sh$/i,
-        /\.php$/i
+        // What a web server runs or obeys. .php counts in any position: Apache may run "a.php.txt".
+        // .py and .pl are left out: a programming course can offer them as downloads.
+        /\.(php\d?|phtml|pht|phar|shtml)(\.|\s*$)/i,
+        /\.(cgi|jspx?|aspx?)[.\s]*$/i,
+        /^(\.htaccess|\.htpasswd|\.user\.ini|php\.ini|web\.config)[.\s]*$/i
     ];
+
+    /* Real courses nest up to 6 folders; the platforms that host packages accept 20. */
+    var MAX_FOLDERS = 20;
+
+    /* Text shrinks 3 to 20 times. DEFLATE cannot pass 1032. */
+    var BOMB_RATIO = 100;
+    var BOMB_BYTES = 10 * 1024 * 1024;
+
+    /* The file type in the Unix mode of a ZIP entry */
+    var S_IFMT = 0xf000;
+    var S_IFLNK = 0xa000;
 
     /**
      * Legacy v3 per-asset UUID subfolder under content/resources/.
@@ -294,6 +309,49 @@
                     );
                 }
             });
+        });
+
+        // Once for the package: one deep folder can hold thousands of files.
+        var deep = archiveNames.filter(function (name) {
+            return name.split('/').length - 1 > MAX_FOLDERS;
+        });
+        if (deep.length) {
+            findings.push(
+                createFinding('PKG026', {
+                    details: 'Files inside more than ' + MAX_FOLDERS + ' folders: ' + deep.length + '.',
+                    location: { path: deep[0] },
+                    evidence: { files: deep.length },
+                    suggestion: 'The platforms that host packages may refuse it. Move the files to fewer folders.'
+                })
+            );
+        }
+
+        fileNames.forEach(function (name) {
+            var entry = zipFiles[name];
+            if ((entry.unixPermissions & S_IFMT) === S_IFLNK) {
+                findings.push(
+                    createFinding('PKG027', {
+                        details: 'The entry is a symbolic link, not a file.',
+                        location: { path: name },
+                        suggestion:
+                            'A link can point outside the package. Replace it with the file, and extract the package with care.'
+                    })
+                );
+            }
+            var size = (entry._data && entry._data.uncompressedSize) || 0;
+            var packed = (entry._data && entry._data.compressedSize) || 0;
+            if (size > BOMB_BYTES && size > packed * BOMB_RATIO) {
+                findings.push(
+                    createFinding('PKG028', {
+                        details:
+                            'The file takes ' + packed + ' bytes in the ZIP and ' + size + ' bytes once extracted.',
+                        location: { path: name },
+                        evidence: { compressedSize: packed, uncompressedSize: size },
+                        suggestion:
+                            'It may be made to fill the disk or the memory. Check the file before extracting it.'
+                    })
+                );
+            }
         });
 
         // Check for duplicate normalized paths

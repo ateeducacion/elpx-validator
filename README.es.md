@@ -123,15 +123,15 @@ Cada hallazgo incluye su **código de regla** (por ejemplo `PKG001`, `NAV012`), 
 
 ## Catálogo de reglas
 
-| Códigos                 | Categoría      | Ejemplos                                                                                                                                                                                         |
-| ----------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PKG001`–`PKG025`       | Paquete        | Archivos que faltan, entradas repetidas o dañadas, rutas que salen del paquete, nombres sospechosos, `screenshot.png` ausente o no válido, subcarpetas antiguas con UUID en `content/resources/` |
-| `XML001`–`XML009`       | XML / esquema  | XML mal formado, raíz incorrecta, espacio de nombres, orden                                                                                                                                      |
-| `NAV001`–`NAV022`       | Navegación     | Identificadores ausentes o duplicados, ciclos, pertenencia                                                                                                                                       |
-| `META001`–`META006`     | Metadatos      | `odeId`, `odeVersionId` o título ausentes o no válidos                                                                                                                                           |
-| `IDEV001`–`IDEV008`     | iDevice        | Tipos desconocidos, errores de análisis, recursos o URL ausentes                                                                                                                                 |
-| `ASSET001`–`ASSET005`   | Recursos       | Ausentes, huérfanos, rutas que salen del paquete, mayúsculas                                                                                                                                     |
-| `COMPAT001`–`COMPAT002` | Compatibilidad | Detección de formato antiguo o moderno                                                                                                                                                           |
+| Códigos                 | Categoría      | Ejemplos                                                                                                                                                                                                                                              |
+| ----------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PKG001`–`PKG028`       | Paquete        | Archivos que faltan, entradas repetidas o dañadas, rutas que salen del paquete, archivos de servidor, enlaces, bombas de compresión, nombres sospechosos, `screenshot.png` ausente o no válido, subcarpetas antiguas con UUID en `content/resources/` |
+| `XML001`–`XML009`       | XML / esquema  | XML mal formado, raíz incorrecta, espacio de nombres, orden                                                                                                                                                                                           |
+| `NAV001`–`NAV022`       | Navegación     | Identificadores ausentes o duplicados, ciclos, pertenencia                                                                                                                                                                                            |
+| `META001`–`META006`     | Metadatos      | `odeId`, `odeVersionId` o título ausentes o no válidos                                                                                                                                                                                                |
+| `IDEV001`–`IDEV008`     | iDevice        | Tipos desconocidos, errores de análisis, recursos o URL ausentes                                                                                                                                                                                      |
+| `ASSET001`–`ASSET005`   | Recursos       | Ausentes, huérfanos, rutas que salen del paquete, mayúsculas                                                                                                                                                                                          |
+| `COMPAT001`–`COMPAT002` | Compatibilidad | Detección de formato antiguo o moderno                                                                                                                                                                                                                |
 
 ---
 
