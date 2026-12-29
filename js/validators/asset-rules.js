@@ -86,7 +86,7 @@
     /**
      * Build a complete asset inventory from the ZIP.
      *
-     * @param {object} zipFiles - The zip.files map from JSZip.
+     * @param {object} zipFiles - The zip.files map.
      * @returns {object[]} Array of asset descriptors.
      */
     function buildInventory(zipFiles) {

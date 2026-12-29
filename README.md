@@ -203,7 +203,16 @@ const { validateBuffer } = require('elpx-validator/cli');
 const report = await validateBuffer(fs.readFileSync('course.elpx'), { edia: true });
 ```
 
-`require('elpx-validator')` is the validator itself (`runFullValidation(zip)` takes a JSZip instance and needs a global `DOMParser`); `validateBuffer` sets both up in Node.
+`require('elpx-validator')` is the validator itself; it needs a global `DOMParser`, which `validateBuffer` sets up in Node:
+
+```js
+const { loadPackage, runFullValidation } = require('elpx-validator');
+const zip = await loadPackage(data); // an ArrayBuffer or a Uint8Array
+const report = await runFullValidation(zip);
+const xml = await zip.file('content.xml').async('string'); // or 'uint8array', 'base64'
+```
+
+`loadPackage` throws when the file is not a ZIP. `zip.files` has the entries by name, and `zip.file(name)` is `null` when there is no such file. Up to 1.2.1 `loadPackage` took the JSZip constructor first and `runFullValidation` a JSZip instance: neither takes them now.
 
 ## Agent Skill
 
@@ -226,6 +235,7 @@ index.html                    # Application shell
 styles.css                    # Styling for the UI
 js/
 ├── core/
+│   ├── zip.js                # ZIP reader (fflate inflates the entries)
 │   ├── rules.js              # Rule catalog and finding factory
 │   └── model.js              # Normalized project model builder
 ├── registries/
@@ -247,7 +257,7 @@ js/
 └── app.js                    # UI layer
 bin/elpx-validator.js         # CLI entry point
 skills/elpx-validator/        # Agent Skill
-vendor/jszip.min.js           # JSZip for the web app (copied by `bun run vendor`)
+vendor/fflate.min.js          # fflate for the web app (copied by `bun run vendor`)
 tests/                        # Unit tests (bun test)
 ```
 
@@ -300,7 +310,7 @@ bun run fix             # apply the lint fixes and the formatting
 
 The tests cover the rules, the project model, each validation layer, the EDIA criteria, the translations, the page shell (header, footer, panels) and the CLI, including the real `bin` script in plain Node.
 
-After updating the `jszip` dependency run `bun run vendor`; a test fails while the copy in `vendor/` is stale.
+After updating the `fflate` dependency run `bun run vendor`; a test fails while the copy in `vendor/` is stale.
 
 ### Releasing
 

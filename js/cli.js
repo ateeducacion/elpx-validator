@@ -66,7 +66,7 @@ async function validateBuffer(data, options) {
     const validator = require('./validator');
     let report;
     try {
-        report = await validator.runFullValidation(await validator.loadPackage(require('jszip'), data));
+        report = await validator.runFullValidation(await validator.loadPackage(data));
     } catch (error) {
         report = {
             format: 'unknown',

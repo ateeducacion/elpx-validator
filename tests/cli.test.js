@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const JSZip = require('jszip');
+const { strToU8, zipSync } = require('fflate');
 
 const { main, validateBuffer, EXIT } = require('../js/cli');
 const pkg = require('../package.json');
@@ -41,9 +41,7 @@ const CONTENT_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </ode>`;
 
 function elpx(files) {
-    const zip = new JSZip();
-    Object.keys(files).forEach((name) => zip.file(name, files[name]));
-    return zip.generateAsync({ type: 'nodebuffer' });
+    return zipSync(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])));
 }
 
 function run(argv, env) {
@@ -63,13 +61,13 @@ function run(argv, env) {
 describe('elpx-validator CLI', () => {
     let dir, good, broken, notZip;
 
-    beforeAll(async () => {
+    beforeAll(() => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elpx-validator-'));
         good = path.join(dir, 'good.elpx');
         broken = path.join(dir, 'broken.elpx');
         notZip = path.join(dir, 'not-a-zip.elpx');
-        fs.writeFileSync(good, await elpx({ 'content.xml': CONTENT_XML, 'index.html': '<html></html>' }));
-        fs.writeFileSync(broken, await elpx({ 'content.xml': '<ode><unclosed></ode>' }));
+        fs.writeFileSync(good, elpx({ 'content.xml': CONTENT_XML, 'index.html': '<html></html>' }));
+        fs.writeFileSync(broken, elpx({ 'content.xml': '<ode><unclosed></ode>' }));
         fs.writeFileSync(notZip, 'this is not a zip archive');
     });
 
@@ -128,7 +126,7 @@ describe('elpx-validator CLI', () => {
         const legacy = path.join(dir, 'old.elp');
         const xml =
             '<instance><dictionary><string value="_title"/><unicode value="Curso antiguo"/></dictionary></instance>';
-        fs.writeFileSync(legacy, await elpx({ 'contentv3.xml': xml }));
+        fs.writeFileSync(legacy, elpx({ 'contentv3.xml': xml }));
         const report = JSON.parse((await run([legacy, '--json'])).stdout);
         expect(report.format).toBe('elp');
         expect(report.findings.map((f) => f.code)).toContain('COMPAT001');
@@ -137,7 +135,7 @@ describe('elpx-validator CLI', () => {
 
     test('a ZIP without a manifest is invalid with PKG002', async () => {
         const empty = path.join(dir, 'empty.elpx');
-        fs.writeFileSync(empty, await elpx({ 'readme.txt': 'nothing here' }));
+        fs.writeFileSync(empty, elpx({ 'readme.txt': 'nothing here' }));
         const result = await run([empty, '--json']);
         expect(result.code).toBe(EXIT.INVALID);
         expect(JSON.parse(result.stdout)).toMatchObject({ format: 'unknown', verdict: 'invalid' });
@@ -146,7 +144,7 @@ describe('elpx-validator CLI', () => {
 
     test('a broken libs/elpx-manifest.js is read from the package and reported', async () => {
         const file = path.join(dir, 'manifest.elpx');
-        fs.writeFileSync(file, await elpx({ 'content.xml': CONTENT_XML, 'libs/elpx-manifest.js': 'oops' }));
+        fs.writeFileSync(file, elpx({ 'content.xml': CONTENT_XML, 'libs/elpx-manifest.js': 'oops' }));
         const report = JSON.parse((await run([file, '--json'])).stdout);
         expect(report.findings.map((f) => f.code)).toContain('PKG020');
     });

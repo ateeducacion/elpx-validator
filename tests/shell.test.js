@@ -37,9 +37,9 @@ describe('page shell', () => {
         refs.forEach((ref) => expect([ref, fs.existsSync(path.join(ROOT, ref))]).toEqual([ref, true]));
     });
 
-    test('the vendored JSZip is the installed one', () => {
+    test('the vendored fflate is the installed one', () => {
         const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-        expect(read('vendor/jszip.min.js')).toBe(read('node_modules/jszip/dist/jszip.min.js'));
+        expect(read('vendor/fflate.min.js')).toBe(read('node_modules/fflate/umd/index.js'));
     });
 
     test('header: name, tagline and the four controls', () => {
