@@ -142,8 +142,8 @@ export interface Report {
 /** An entry of the ZIP. */
 export interface PackageEntry {
     name: string;
-    /** The name as it is in the ZIP, before cleaning it; only for files. */
-    unsafeOriginalName: string | undefined;
+    /** The name as it is in the ZIP, before cleaning it. */
+    unsafeOriginalName: string;
     dir: boolean;
     /** Its size once extracted, as the ZIP declares it. */
     size: number;
