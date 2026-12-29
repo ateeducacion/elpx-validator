@@ -214,6 +214,8 @@ const xml = await zip.file('content.xml').async('string'); // or 'uint8array', '
 
 `loadPackage` throws when the file is not a ZIP. `zip.files` has the entries by name, and `zip.file(name)` is `null` when there is no such file. Up to 1.2.1 `loadPackage` took the JSZip constructor first and `runFullValidation` a JSZip instance: neither takes them now.
 
+Both entry points have TypeScript declarations. In an ES module write `import validator from 'elpx-validator'`: Node does not see its functions as named exports.
+
 ## Agent Skill
 
 [`skills/elpx-validator/SKILL.md`](skills/elpx-validator/SKILL.md) teaches AI assistants (Claude Code, Copilot and others that read Agent Skills) to validate packages with the CLI and explain the findings.
@@ -305,6 +307,7 @@ bun ci
 bun test                # all tests
 bun run test:coverage   # with the per-file coverage thresholds CI enforces
 bun run lint            # bun lint + bun fmt --check
+bun run typecheck       # the TypeScript declarations (js/*.d.ts), with tests/types.test.ts
 bun run fix             # apply the lint fixes and the formatting
 ```
 

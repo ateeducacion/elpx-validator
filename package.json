@@ -26,8 +26,14 @@
   },
   "main": "js/validator.js",
   "exports": {
-    ".": "./js/validator.js",
-    "./cli": "./js/cli.js",
+    ".": {
+      "types": "./js/validator.d.ts",
+      "default": "./js/validator.js"
+    },
+    "./cli": {
+      "types": "./js/cli.d.ts",
+      "default": "./js/cli.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -48,7 +54,8 @@
     "test": "bun test",
     "test:coverage": "bun test --coverage",
     "check:lockfile": "bun scripts/check-lockfile.js",
-    "check": "bun run lint && bun run test:coverage",
+    "typecheck": "bun check --no-script --strict --skipLibCheck false js/*.d.ts tests/types.test.ts",
+    "check": "bun run lint && bun run typecheck && bun run test:coverage",
     "vendor": "cp node_modules/fflate/umd/index.js vendor/fflate.min.js && cp node_modules/fflate/LICENSE vendor/fflate.LICENSE"
   },
   "dependencies": {
