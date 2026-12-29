@@ -41,6 +41,11 @@
         return ~crc >>> 0;
     }
 
+    /** One character for each byte. */
+    function latin1(bytes) {
+        return fflate.strFromU8(bytes, true);
+    }
+
     function viewOf(bytes) {
         return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     }
@@ -124,7 +129,12 @@
         if (local + 30 > bytes.length || view.getUint32(local, true) !== LOCAL_HEADER) {
             throw new Error('Corrupted ZIP: "' + originalName + '" is not where the directory says');
         }
-        var from = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        var localNameEnd = local + 30 + view.getUint16(local + 26, true);
+        // Some programs read one name and some the other: a "../" in only one of them would go unseen.
+        if (latin1(bytes.subarray(local + 30, localNameEnd)) !== latin1(bytes.subarray(p + 46, nameEnd))) {
+            throw new Error('Corrupted ZIP: "' + originalName + '" has another name in its own header');
+        }
+        var from = localNameEnd + view.getUint16(local + 28, true);
         if (from + compressedSize > bytes.length) {
             throw new Error('Corrupted ZIP: "' + originalName + '" is cut short');
         }
@@ -148,7 +158,7 @@
             async: async function (type) {
                 var contents = inflate(packed, method === 0, size);
                 if (type === 'string') return utf8.decode(contents);
-                if (type === 'base64') return btoa(fflate.strFromU8(contents, true));
+                if (type === 'base64') return btoa(latin1(contents));
                 return contents;
             }
         };

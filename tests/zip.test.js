@@ -12,13 +12,14 @@ const uint = (size, value) => {
 };
 const extraField = (id, ...data) => Buffer.concat([uint(2, id), uint(2, Buffer.concat(data).length), ...data]);
 
-/** A ZIP with these entries: { name, data, extra, and any field of the directory to write as it is }. */
+/** A ZIP with these entries: { name, localName, data, extra, and any field of the directory to write as it is }. */
 function makeZip(entries, { zip64 = false, before = '' } = {}) {
     const files = [];
     const directory = [];
     let offset = 0;
     entries.forEach((entry) => {
         const name = Buffer.from(entry.name);
+        const localName = Buffer.from(entry.localName || entry.name);
         const data = strToU8(entry.data || '');
         const e = Object.assign(
             { method: 8, flags: 0x800, crc: crc32(data), size: data.length, madeBy: 0, attributes: 0 },
@@ -28,10 +29,24 @@ function makeZip(entries, { zip64 = false, before = '' } = {}) {
         const packed = Buffer.from(e.method === 8 ? deflateSync(data) : data);
         const compressedSize = e.compressedSize === undefined ? packed.length : e.compressedSize;
         const common = [uint(2, 20), uint(2, e.flags), uint(2, e.method), uint(4, 0), uint(4, e.crc)];
-        common.push(uint(4, compressedSize), uint(4, e.size), uint(2, name.length));
+        common.push(uint(4, compressedSize), uint(4, e.size));
         const extra = typeof e.extra === 'function' ? e.extra(packed.length, offset) : e.extra;
-        const local = Buffer.concat([uint(4, 0x04034b50), ...common, uint(2, 0), name, packed]);
-        directory.push(uint(4, 0x02014b50), uint(1, 20), uint(1, e.madeBy), ...common, uint(2, extra.length));
+        const local = Buffer.concat([
+            uint(4, 0x04034b50),
+            ...common,
+            uint(2, localName.length),
+            uint(2, 0),
+            localName,
+            packed
+        ]);
+        directory.push(
+            uint(4, 0x02014b50),
+            uint(1, 20),
+            uint(1, e.madeBy),
+            ...common,
+            uint(2, name.length),
+            uint(2, extra.length)
+        );
         directory.push(uint(6, 0), uint(4, e.attributes), uint(4, e.offset), name, extra);
         files.push(local);
         offset += local.length;
@@ -54,11 +69,11 @@ describe('ZIP reader', () => {
             makeZip([
                 { name: 'a.txt', data: text },
                 { name: 'b/', method: 0 },
-                { name: 'stored.txt', data: text, method: 0 }
+                { name: 'almacén.txt', data: text, method: 0 }
             ])
         );
         expect(await zip.file('a.txt').async('string')).toBe(text); // the byte order mark stays
-        expect(await zip.file('stored.txt').async('string')).toBe(text);
+        expect(await zip.file('almacén.txt').async('string')).toBe(text);
         expect(Buffer.from(await zip.file('a.txt').async('uint8array')).toString()).toBe(text);
         expect(await zip.file('a.txt').async('base64')).toBe(Buffer.from(text).toString('base64'));
         expect(zip.files['b/'].dir).toBe(true);
@@ -149,6 +164,9 @@ describe('ZIP reader', () => {
         ['with another compression method', () => makeZip([{ name: 'a', method: 9 }]), 'method 9'],
         ['with an entry out of place', () => makeZip([{ name: 'a', offset: 1 }]), 'not where'],
         ['with an entry that is cut short', () => makeZip([{ name: 'a', compressedSize: 999 }]), 'cut short'],
+        ['with another name in a local header', () => makeZip([{ name: 'a', localName: 'b' }]), 'another name'],
+        ['with "../" only in a local header', () => makeZip([{ name: 'a', localName: '../a' }]), 'another name'],
+        ['with "../" only in the directory', () => makeZip([{ name: '../a', localName: 'a' }]), 'another name'],
         ['without its beginning', () => makeZip([{ name: 'a' }]).subarray(5), 'missing 5 bytes'],
         ['with a comment that is cut short', () => makeZip([]).fill(1, 20), 'cut short'],
         ['without the ZIP64 directory', () => makeZip([]).fill(0xff, 12, 20), 'ZIP64'],
