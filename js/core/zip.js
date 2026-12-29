@@ -80,10 +80,25 @@
             .join('/');
     }
 
+    /**
+     * A stored block gives its length twice, the second time inverted. zlib checks it and fflate does
+     * not. Only the stored blocks at the start are seen: the ones after a block of another type do not
+     * start at a byte, and finding them means inflating.
+     */
+    function hasBadStoredBlock(packed) {
+        for (var p = 0; p + 5 <= packed.length && (packed[p] & 6) === 0; p += 5 + length) {
+            var length = packed[p + 1] | (packed[p + 2] << 8);
+            if ((length ^ 0xffff) !== (packed[p + 3] | (packed[p + 4] << 8))) return true;
+            if (packed[p] & 1) break;
+        }
+        return false;
+    }
+
     /** The bytes of a file. Nothing is inflated past the size that the directory declares. */
     function inflate(packed, isStored, size) {
         var wrongSize = 'its size is not the one that the ZIP declares';
         if (size > packed.length * MAX_RATIO) throw new Error(wrongSize);
+        if (!isStored && hasBadStoredBlock(packed)) throw new Error('its DEFLATE data is damaged');
         // The spare byte tells a file that is longer than it declares.
         var bytes = isStored ? packed : fflate.inflateSync(packed, { out: new Uint8Array(size + 1) });
         if (bytes.length !== size) throw new Error(wrongSize);
@@ -181,11 +196,13 @@
         var end = findLast(view, DIRECTORY_END, bytes.length - 22);
         if (end < 0) throw new Error("Can't find the end of the central directory: is this a ZIP file?");
         if (end + 22 + view.getUint16(end + 20, true) > bytes.length) throw new Error('Corrupted ZIP: it is cut short');
+        var count = view.getUint16(end + 10, true);
         var size = view.getUint32(end + 12, true);
         var offset = view.getUint32(end + 16, true);
-        if (view.getUint16(end + 10, true) === 0xffff || size === 0xffffffff || offset === 0xffffffff) {
+        if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) {
             end = findLast(view, DIRECTORY_END_64, end - 56);
             if (end < 0) throw new Error("Corrupted ZIP: can't find the end of the ZIP64 central directory");
+            count = uint64(view, end + 32);
             size = uint64(view, end + 40);
             offset = uint64(view, end + 48);
         }
@@ -202,7 +219,10 @@
             files[entry.name] = entry;
             p += 46 + view.getUint16(p + 28, true) + view.getUint16(p + 30, true) + view.getUint16(p + 32, true);
         }
-        if (p !== end) throw new Error('Corrupted ZIP: the central directory is damaged');
+        // Fewer entries than it declares are read as they are, as JSZip did; none at all is not a directory.
+        if (p !== end || (count > 0 && size === 0)) {
+            throw new Error('Corrupted ZIP: the central directory is damaged');
+        }
 
         return {
             files: files,
