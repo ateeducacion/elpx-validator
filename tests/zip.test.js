@@ -113,6 +113,14 @@ describe('ZIP reader', () => {
         expect(zip.file('file').unixPermissions).toBe(0o100644);
     });
 
+    test('a "../" in the name of a folder is path traversal too', async () => {
+        const folder = { name: '../outside', madeBy: 3, attributes: (0o40755 << 16) >>> 0 };
+        const zip = await loadPackage(makeZip([{ name: 'content.xml', data: '<ode/>' }, folder]));
+        expect(zip.files['outside/'].unsafeOriginalName).toBe('../outside');
+        const { findings } = await runFullValidation(zip);
+        expect(findings.map((finding) => finding.code)).toContain('PKG010');
+    });
+
     test('reads a ZIP with other data before it, and a ZIP64', async () => {
         const entry = { name: 'a.txt', data: 'hello' };
         const after = readZip(makeZip([entry], { before: 'something else' }));

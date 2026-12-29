@@ -146,7 +146,7 @@
         var name = cleanName(originalName);
         return {
             name: isDir ? name.replace(/\/?$/, '/') : name,
-            unsafeOriginalName: isDir ? undefined : originalName,
+            unsafeOriginalName: originalName,
             dir: isDir,
             size: size,
             compressedSize: compressedSize,
