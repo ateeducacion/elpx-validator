@@ -175,7 +175,16 @@ const { validateBuffer } = require('elpx-validator/cli');
 const report = await validateBuffer(fs.readFileSync('curso.elpx'), { edia: true });
 ```
 
-`require('elpx-validator')` es el validador en sí (`runFullValidation(zip)` recibe una instancia de JSZip y necesita un `DOMParser` global); `validateBuffer` prepara ambos en Node.
+`require('elpx-validator')` es el validador en sí; necesita un `DOMParser` global, que `validateBuffer` prepara en Node:
+
+```js
+const { loadPackage, runFullValidation } = require('elpx-validator');
+const zip = await loadPackage(data); // un ArrayBuffer o un Uint8Array
+const report = await runFullValidation(zip);
+const xml = await zip.file('content.xml').async('string'); // o 'uint8array', 'base64'
+```
+
+`loadPackage` lanza un error si el archivo no es un ZIP. `zip.files` tiene las entradas por nombre y `zip.file(nombre)` es `null` si no existe ese archivo. Hasta la 1.2.1 `loadPackage` recibía primero el constructor de JSZip y `runFullValidation` una instancia de JSZip: ya no los admiten.
 
 ## Agent Skill
 
@@ -204,7 +213,7 @@ bun run lint            # bun lint + bun fmt --check
 bun run fix             # aplica las correcciones del linter y el formato
 ```
 
-Tras actualizar la dependencia `jszip` ejecuta `bun run vendor`; un test falla mientras la copia de `vendor/` esté desfasada.
+Tras actualizar la dependencia `fflate` ejecuta `bun run vendor`; un test falla mientras la copia de `vendor/` esté desfasada.
 
 ### Publicar una versión
 

@@ -9,6 +9,7 @@
  */
 (function (global, factory) {
     if (typeof module === 'object' && module.exports) {
+        var zipReader = require('./core/zip');
         var rulesModule = require('./core/rules');
         var modelModule = require('./core/model');
         var packageRules = require('./validators/package-rules');
@@ -18,6 +19,7 @@
         var assetRules = require('./validators/asset-rules');
         var ideviceRegistry = require('./registries/idevice-types');
         module.exports = factory(
+            zipReader,
             rulesModule,
             modelModule,
             packageRules,
@@ -29,6 +31,7 @@
         );
     } else {
         global.ELPValidator = factory(
+            global.ELPXZip,
             global.ELPXRules,
             global.ELPXModel,
             global.ELPXPackageRules,
@@ -41,7 +44,17 @@
     }
 })(
     typeof self !== 'undefined' ? self : this,
-    function (rulesModule, modelModule, packageRules, xmlRules, navRules, ideviceRules, assetRules, ideviceRegistry) {
+    function (
+        zipReader,
+        rulesModule,
+        modelModule,
+        packageRules,
+        xmlRules,
+        navRules,
+        ideviceRules,
+        assetRules,
+        ideviceRegistry
+    ) {
         'use strict';
 
         /* ================================================================== */
@@ -50,15 +63,16 @@
 
         /**
          * Load a package the way eXeLearning opens it: out of the only folder of the ZIP, and out
-         * of the only package at its root. The result also has what JSZip leaves out, for
-         * runFullValidation(): `packageFindings`, with the repeated entries and the wrappers.
+         * of the only package at its root.
          *
-         * @param {Function} JSZip - The JSZip constructor.
          * @param {ArrayBuffer|Uint8Array} data - The bytes of the file.
-         * @returns {Promise<object>} A JSZip instance.
+         * @returns {Promise<object>} The package, for runFullValidation(): `files` has its entries by
+         *   name, `file(name)` finds one (null if it is not there), with its contents in
+         *   `async('string'|'uint8array'|'base64')`, and `packageFindings` has the repeated entries and
+         *   the wrappers.
          */
-        async function loadPackage(JSZip, data) {
-            var zip = await loadZip(JSZip, data);
+        async function loadPackage(data) {
+            var zip = loadZip(data);
             unwrapFolder(zip);
             if (zip.file('content.xml') || zip.file('contentv3.xml')) return zip;
 
@@ -67,7 +81,7 @@
             });
             if (nested.length !== 1) return zip;
             // Only one level, as eXeLearning does.
-            var inner = await loadZip(JSZip, await zip.file(nested[0]).async('uint8array'));
+            var inner = loadZip(await zip.file(nested[0]).async('uint8array'));
             // What is wrong in the outer ZIP counts too; PKG022 is among it.
             inner.packageFindings = zip.packageFindings
                 .concat(packageRules.validatePackage(zip.files, 'unknown').findings)
@@ -75,22 +89,9 @@
             return inner;
         }
 
-        /** JSZip keeps the last of the entries with one name: note the repeated ones as it adds them. */
-        async function loadZip(JSZip, data) {
-            var zip = new JSZip();
-            var seen = new Set();
-            var repeated = new Set();
-            var addFile = zip.file;
-            zip.file = function (name, content, options) {
-                if (arguments.length > 1 && !options.dir) {
-                    if (seen.has(name)) repeated.add(name);
-                    seen.add(name);
-                }
-                return addFile.apply(this, arguments);
-            };
-            await zip.loadAsync(data);
-            delete zip.file; // back to the one of the prototype
-            zip.packageFindings = Array.from(repeated).map(function (name) {
+        function loadZip(data) {
+            var zip = zipReader.readZip(data);
+            zip.packageFindings = zip.repeated.map(function (name) {
                 return rulesModule.createFinding('PKG023', {
                     details: 'The ZIP has more than one entry for "' + name + '".',
                     location: { path: name },
@@ -123,28 +124,16 @@
             );
         }
 
-        var CRC_TABLE = Array.from({ length: 256 }, function (_, n) {
-            for (var k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
-            return n;
-        });
-
-        function crc32(bytes) {
-            var crc = -1;
-            for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
-            return ~crc;
-        }
-
-        /** Files whose bytes do not match the CRC the ZIP has for them. JSZip reads them without a word. */
+        /** Files whose bytes do not match the CRC the ZIP has for them. */
         async function findDamagedFiles(zipFiles) {
             var findings = [];
             // One at a time: only one file is in memory unpacked.
             for (var name of Object.keys(zipFiles)) {
                 var entry = zipFiles[name];
-                // Entries added by hand (not read from a ZIP) have no CRC yet.
-                if (entry.dir || !entry._data || typeof entry._data.crc32 !== 'number') continue;
+                if (entry.dir) continue;
                 var isDamaged;
                 try {
-                    isDamaged = crc32(await entry.async('uint8array')) !== (entry._data.crc32 | 0);
+                    isDamaged = zipReader.crc32(await entry.async('uint8array')) !== entry.crc32;
                 } catch {
                     isDamaged = true;
                 }
@@ -164,8 +153,7 @@
         /**
          * Run the full validation pipeline on a loaded ZIP.
          *
-         * @param {object} zip      - A JSZip instance, better from loadPackage(): JSZip alone hides
-         *                            repeated entries and does not open wrapped packages.
+         * @param {object} zip      - The package, from loadPackage().
          * @param {object} [opts]   - Optional settings.
          * @returns {Promise<object>} The complete validation report.
          */

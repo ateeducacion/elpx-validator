@@ -49,11 +49,11 @@
     "test:coverage": "bun test --coverage",
     "check:lockfile": "bun scripts/check-lockfile.js",
     "check": "bun run lint && bun run test:coverage",
-    "vendor": "cp node_modules/jszip/dist/jszip.min.js vendor/jszip.min.js"
+    "vendor": "cp node_modules/fflate/umd/index.js vendor/fflate.min.js && cp node_modules/fflate/LICENSE vendor/fflate.LICENSE"
   },
   "dependencies": {
-    "jsdom": "^31.0.1",
-    "jszip": "^3.10.2"
+    "fflate": "^0.8.4",
+    "jsdom": "^31.0.1"
   },
   "devDependencies": {
     "elpx-test-corpus": "github:ateeducacion/elpx-test-corpus#v0.6.1",

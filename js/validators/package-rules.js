@@ -88,37 +88,19 @@
     var PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
     /**
-     * Best-effort check that a JSZip-style entry contains a valid PNG.
+     * Best-effort check that a ZIP entry contains a valid PNG.
      *
      * The function only inspects bytes already present on the entry — it does
      * NOT decompress on demand, so it returns `null` (= unable to determine)
      * when the entry's binary contents are not directly accessible. The
      * caller must treat `null` as "skip the magic-byte check".
      *
-     * @param {object} entry - A JSZip file entry.
+     * @param {object} entry - An entry of the ZIP (js/core/zip.js).
      * @returns {boolean|null} true = valid PNG; false = bytes present but not PNG; null = unknown.
      */
     function isPngEntryMagicValid(entry) {
-        if (!entry) return null;
-        var bytes = null;
-        if (
-            entry._data &&
-            entry._data.compressedContent &&
-            entry._data.uncompressedSize === entry._data.compressedContent.length
-        ) {
-            bytes = entry._data.compressedContent; // STORED (no compression) — bytes are the file
-        }
-        if (!bytes && typeof entry.asUint8Array === 'function') {
-            try {
-                bytes = entry.asUint8Array();
-            } catch (_) {
-                /* ignore */
-            }
-        }
-        if (!bytes && typeof Uint8Array !== 'undefined' && entry.uint8array instanceof Uint8Array) {
-            bytes = entry.uint8array;
-        }
-        if (!bytes || !bytes.length || bytes.length < PNG_MAGIC.length) {
+        var bytes = entry.uint8array;
+        if (!bytes || bytes.length < PNG_MAGIC.length) {
             return null;
         }
         for (var i = 0; i < PNG_MAGIC.length; i++) {
@@ -130,7 +112,7 @@
     /**
      * Validate the ZIP package structure.
      *
-     * @param {object} zipFiles  - Map of filenames from JSZip (zip.files).
+     * @param {object} zipFiles  - Map of filenames to ZIP entries (zip.files).
      * @param {string} format    - 'elpx' or 'elp'.
      * @returns {{ findings: object[], packageInfo: object }}
      */
@@ -260,7 +242,7 @@
             );
         });
 
-        // JSZip cleans the names ("../a" is listed as "a") and keeps the one in the archive here.
+        // The ZIP reader cleans the names ("../a" is listed as "a") and keeps the one in the archive here.
         var archiveNames = fileNames.map(function (name) {
             return zipFiles[name].unsafeOriginalName || name;
         });
@@ -338,8 +320,8 @@
                     })
                 );
             }
-            var size = (entry._data && entry._data.uncompressedSize) || 0;
-            var packed = (entry._data && entry._data.compressedSize) || 0;
+            var size = entry.size || 0;
+            var packed = entry.compressedSize || 0;
             if (size > BOMB_BYTES && size > packed * BOMB_RATIO) {
                 findings.push(
                     createFinding('PKG028', {

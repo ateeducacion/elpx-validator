@@ -18,7 +18,7 @@
     /**
      * Create a preview URL for a ZIP file entry.
      *
-     * @param {object} zipEntry - A JSZip file object.
+     * @param {object} zipEntry - An entry of the ZIP (js/core/zip.js).
      * @param {string} mimeType - The MIME type for the blob.
      * @returns {Promise<string>} The preview URL.
      */
@@ -32,7 +32,7 @@
     /**
      * Build a virtual file system map of preview URLs for all files in the ZIP.
      *
-     * @param {object} zip         - A JSZip instance.
+     * @param {object} zip         - The package, from loadPackage().
      * @param {function} mimeResolver - Function to resolve MIME type from filename.
      * @returns {Promise<object>}   Map of path → Blob URL.
      */
