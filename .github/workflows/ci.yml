@@ -35,6 +35,7 @@ jobs:
       - run: bun run check:lockfile
       - run: bun audit --audit-level=high
       - run: bun run lint # bun lint + bun fmt --check
+      - run: bun run typecheck # the TypeScript declarations match the code
       # Fails when a file covers under 80 % of its lines or functions (bunfig.toml).
       - run: bun run test:coverage
       - uses: codecov/codecov-action@v7
