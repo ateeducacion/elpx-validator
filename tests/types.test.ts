@@ -2,7 +2,7 @@
 // declare, with its type, and this test wants the same ones in a real report: a change on one side only
 // fails in one of the two.
 import { readCorpusFile } from 'elpx-test-corpus';
-import validator from 'elpx-validator';
+import validator, { type Finding, type Severity } from 'elpx-validator';
 import { EXIT, main, validateBuffer } from 'elpx-validator/cli';
 
 // What this file uses of Bun, to do without its types.
@@ -31,6 +31,9 @@ const kinds = (value: object) => Object.fromEntries(Object.entries(value).map(([
 const expectShape = <T extends object>(value: T | null | undefined, shape: Shape<T>) =>
     expect(kinds(value || {})).toEqual(shape);
 
+// The members of a union, as a list: one missing or one more does not compile.
+const members = <T extends string>(all: Record<T, true>) => Object.keys(all).sort();
+
 const data = readCorpusFile('valid/small-export.elpx');
 
 test('the declarations of elpx-validator are the ones of its exports', async () => {
@@ -53,6 +56,21 @@ test('the declarations of elpx-validator are the ones of its exports', async () 
     };
     const untyped = 'rules model packageRules xmlRules navRules ideviceRules assetRules ideviceRegistry'.split(' ');
     expect(kinds(validator)).toEqual({ ...helpers, ...Object.fromEntries(untyped.map((name) => [name, 'object'])) });
+
+    // The unions of a finding against the catalog of rules, which has no types.
+    const { SEVERITY, CATEGORY } = (validator as unknown as { rules: Record<string, Record<string, string>> }).rules;
+    expect(Object.values(SEVERITY || {}).sort()).toEqual(members<Severity>({ error: true, warning: true, info: true }));
+    expect(Object.values(CATEGORY || {}).sort()).toEqual(
+        members<Finding['category']>({
+            package: true,
+            xml: true,
+            navigation: true,
+            metadata: true,
+            idevice: true,
+            asset: true,
+            compatibility: true
+        })
+    );
 
     const zip = await loadPackage(data);
     expectShape(zip, { files: 'object', file: 'function', repeated: 'array', packageFindings: 'array' });

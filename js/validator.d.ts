@@ -180,6 +180,9 @@ export function runFullValidation(
 
 /* The first API, by parts. The documents are the ones that DOMParser gives. */
 
+/** A Document where the types of the DOM are loaded; without them, an object, so that this file needs none. */
+export type XmlDocument = typeof globalThis extends { Document: { prototype: infer D } } ? D : object;
+
 export interface Check {
     status: 'success' | 'warning' | 'error';
     message: string;
@@ -187,7 +190,7 @@ export interface Check {
 
 export function parseContentXml(
     xml: string
-): { status: 'success'; document: object } | { status: 'error'; message: string };
+): { status: 'success'; document: XmlDocument } | { status: 'error'; message: string };
 export function checkRootElement(document: object): Check;
 export function checkNavStructures(document: object): Check;
 export function checkPagePresence(document: object): Check;
