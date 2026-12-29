@@ -26,7 +26,7 @@ function makeZip(entries, { zip64 = false, before = '' } = {}) {
             { extra: Buffer.alloc(0), offset },
             entry
         );
-        const packed = Buffer.from(e.method === 8 ? deflateSync(data) : data);
+        const packed = Buffer.from(e.packed || (e.method === 8 ? deflateSync(data) : data));
         const compressedSize = e.compressedSize === undefined ? packed.length : e.compressedSize;
         const common = [uint(2, 20), uint(2, e.flags), uint(2, e.method), uint(4, 0), uint(4, e.crc)];
         common.push(uint(4, compressedSize), uint(4, e.size));
@@ -111,6 +111,28 @@ describe('ZIP reader', () => {
         );
         expect(names(zip)).toEqual(['dos/', 'unix/', 'file']);
         expect(zip.file('file').unixPermissions).toBe(0o100644);
+    });
+
+    test('a directory that declares entries and has none is damaged, and an empty ZIP is not', () => {
+        const empty = makeZip([]);
+        expect(names(readZip(empty))).toEqual([]);
+        empty.writeUInt16LE(1, empty.length - 12); // entries in the directory
+        expect(() => readZip(empty)).toThrow('central directory');
+    });
+
+    test('a stored DEFLATE block must give its length twice, as zlib checks', async () => {
+        const read = (packed) => readZip(makeZip([{ name: 'a.txt', data: 'hello', packed }])).file('a.txt');
+        const good = [1, 5, 0, 0xfa, 0xff, ...strToU8('hello')];
+        expect(await read(good).async('string')).toBe('hello');
+        // fflate reads these two: the second length is not the complement of the first.
+        await expect(read([1, 5, 0, 0, 0, ...strToU8('hello')]).async('string')).rejects.toThrow('DEFLATE');
+        const second = [0, 2, 0, 0xfd, 0xff, ...strToU8('he'), 1, 3, 0, 0, 0, ...strToU8('llo')];
+        await expect(read(second).async('string')).rejects.toThrow('DEFLATE');
+        const zip = await loadPackage(
+            makeZip([{ name: 'a.txt', data: 'hello', packed: [1, 5, 0, 0, 0, ...strToU8('hello')] }])
+        );
+        const { findings } = await runFullValidation(zip);
+        expect(findings.filter((f) => f.code === 'PKG024').map((f) => f.location.path)).toEqual(['a.txt']);
     });
 
     test('a "../" in the name of a folder is path traversal too', async () => {
