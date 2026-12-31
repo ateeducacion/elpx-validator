@@ -47,7 +47,6 @@
         /^\.DS_Store$/i,
         /^Thumbs\.db$/i,
         /^desktop\.ini$/i,
-        /^__MACOSX\//,
         /\.exe$/i,
         /\.bat$/i,
         /\.cmd$/i,
@@ -58,6 +57,11 @@
         /\.(cgi|jspx?|aspx?)[.\s]*$/i,
         /^(\.htaccess|\.htpasswd|\.user\.ini|php\.ini|web\.config)[.\s]*$/i
     ];
+
+    /** What macOS adds to the ZIPs it makes: the __MACOSX/ folder and the "._" files. */
+    function isMacExtra(name) {
+        return name.indexOf('__MACOSX/') === 0 || /(^|\/)\._[^/]*$/.test(name);
+    }
 
     /* Real courses nest up to 6 folders; the platforms that host packages accept 20. */
     var MAX_FOLDERS = 20;
@@ -275,8 +279,24 @@
             }
         });
 
+        // Once for the package: macOS adds one for each file.
+        var macExtras = fileNames.filter(function (name) {
+            return isMacExtra(name) && !zipFiles[name].dir;
+        });
+        if (macExtras.length) {
+            findings.push(
+                createFinding('PKG012', {
+                    details: 'Files that macOS adds when it compresses: ' + macExtras.length + '.',
+                    location: { path: macExtras[0] },
+                    evidence: { count: macExtras.length, sample: macExtras.slice(0, 5) },
+                    suggestion: 'They are not part of the project and can be removed.'
+                })
+            );
+        }
+
         // Check for suspicious filenames
         fileNames.forEach(function (name) {
+            if (isMacExtra(name)) return;
             var baseName = name.split('/').pop();
             SUSPICIOUS_PATTERNS.forEach(function (pattern) {
                 if (pattern.test(baseName) || pattern.test(name)) {
@@ -473,6 +493,7 @@
     return {
         validatePackage: validatePackage,
         validateElpxManifest: validateElpxManifest,
+        isMacExtra: isMacExtra,
         BASE_LIBRARIES: BASE_LIBRARIES,
         REQUIRED_FILES: REQUIRED_FILES,
         RECOMMENDED_DIRS: RECOMMENDED_DIRS

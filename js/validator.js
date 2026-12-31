@@ -103,12 +103,16 @@
         }
 
         function unwrapFolder(zip) {
-            var names = Object.keys(zip.files);
+            // A folder compressed in Finder has __MACOSX/ next to it: it does not count as a second folder.
+            var names = Object.keys(zip.files).filter(function (name) {
+                return !packageRules.isMacExtra(name);
+            });
             var folder = names.length ? names[0].split('/')[0] + '/' : '';
             var isWrapped = names.every(function (name) {
                 return name.indexOf(folder) === 0;
             });
             if (!names.length || !isWrapped) return;
+            var hasMacExtras = names.length < Object.keys(zip.files).length;
             names.forEach(function (name) {
                 var entry = zip.files[name];
                 delete zip.files[name];
@@ -119,7 +123,9 @@
                 rulesModule.createFinding('PKG025', {
                     details: 'All the files are inside the folder "' + folder + '".',
                     evidence: { folder: folder },
-                    suggestion: 'eXeLearning opens it, but other programs expect content.xml at the root of the ZIP.'
+                    suggestion: hasMacExtras
+                        ? 'Only the versions of eXeLearning that ignore the "__MACOSX/" folder open it. Compress the files inside the folder, not the folder itself.'
+                        : 'eXeLearning opens it, but other programs expect content.xml at the root of the ZIP.'
                 })
             );
         }
