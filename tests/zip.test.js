@@ -1,4 +1,5 @@
 // The ZIP reader (js/core/zip.js) with what the corpus does not have: the ZIPs here are written by hand.
+const { randomBytes } = require('node:crypto');
 const { constants, deflateRawSync } = require('node:zlib');
 
 const { deflateSync, strToU8 } = require('fflate');
@@ -194,6 +195,24 @@ describe('ZIP reader', () => {
     ])('a size that is %s is an error when it is read', async (_, fields) => {
         const zip = readZip(makeZip([Object.assign({ name: 'a.txt', data: 'hello' }, fields)]));
         await expect(zip.file('a.txt').async('string')).rejects.toThrow('size');
+    });
+
+    test('the decoder gets a file a piece at a time, so a false size stops it before it inflates it all', async () => {
+        const packed = deflateRawSync(randomBytes(300000));
+        const pieces = [];
+        const write = WritableStreamDefaultWriter.prototype.write;
+        WritableStreamDefaultWriter.prototype.write = function (chunk) {
+            pieces.push(chunk.length);
+            return write.call(this, chunk);
+        };
+        try {
+            const zip = readZip(makeZip([{ name: 'a.bin', packed, size: 10 }]));
+            await expect(zip.file('a.bin').async('uint8array')).rejects.toThrow('size');
+        } finally {
+            WritableStreamDefaultWriter.prototype.write = write;
+        }
+        expect(Math.max(...pieces)).toBeLessThanOrEqual(64 * 1024);
+        expect(pieces.reduce((sum, length) => sum + length)).toBeLessThan(packed.length);
     });
 
     test('a false size is a damaged file, even with the checksum of the part that it declares', async () => {

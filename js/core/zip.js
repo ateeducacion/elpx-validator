@@ -26,6 +26,8 @@
 
     /* DEFLATE cannot pass this ratio: a file that declares more is lying. */
     var MAX_RATIO = 1032;
+    /* What the decoder is given at a time */
+    var PIECE = 64 * 1024;
 
     // The byte order mark stays, to see the text as it is in the file.
     var utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -94,10 +96,14 @@
         var ignore = function () {};
         var decoder = new DecompressionStream('deflate-raw');
         var writer = decoder.writable.getWriter();
-        // What goes wrong here is also an error of read(), below.
-        writer.write(packed).catch(ignore);
-        writer.close().catch(ignore);
         var reader = decoder.readable.getReader();
+        // A piece at a time, each when the one before is read: the decoder inflates all of what it is
+        // given before the size is looked at, and a piece cannot give more than 1032 times its size.
+        // What goes wrong here is also an error of read(), below.
+        (async function () {
+            for (var p = 0; p < packed.length; p += PIECE) await writer.write(packed.subarray(p, p + PIECE));
+            await writer.close();
+        })().catch(ignore);
         for (;;) {
             var chunk = await reader.read().catch(function () {
                 throw new Error('its DEFLATE data is damaged');
