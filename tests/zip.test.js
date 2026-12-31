@@ -138,6 +138,16 @@ describe('ZIP reader', () => {
         expect(findings.filter((f) => f.code === 'PKG024').map((f) => f.location.path)).toEqual(['a.txt']);
     });
 
+    test('a "._" file inside the only folder comes out of it with the rest, and __MACOSX/ stays', async () => {
+        const names = ['curso/content.xml', 'curso/content/resources/._logo.png', '__MACOSX/curso/._content.xml'];
+        const zip = await loadPackage(makeZip(names.map((name) => ({ name, data: '<ode/>' }))));
+        expect(Object.keys(zip.files).sort()).toEqual([
+            '__MACOSX/curso/._content.xml',
+            'content.xml',
+            'content/resources/._logo.png'
+        ]);
+    });
+
     test('a stored block after a compressed one must give its length twice too', async () => {
         const data = 'hello '.repeat(200);
         // A compressed block, the empty stored block of a sync flush and a last empty stored block.

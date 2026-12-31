@@ -1,5 +1,6 @@
 // The shared corpus of .elpx packages (https://github.com/ateeducacion/elpx-test-corpus), with the
 // result each one is expected to give.
+const { unzipSync, zipSync } = require('fflate');
 const { loadEntryNames, loadIndex, readCorpusFile } = require('elpx-test-corpus');
 
 const { validateBuffer } = require('../js/cli');
@@ -70,6 +71,20 @@ test.each([
     expect(result.format).toBe('elpx');
     expect(result.pages.length).toBe(c.expected.pages);
     expect(codes(result.findings, 'info')).toContain(code);
+});
+
+test('a folder compressed in Finder: the __MACOSX/ folder that macOS adds is not a second folder', async () => {
+    const c = index.cases.find((x) => x.id === 'valid/small-export');
+    const finder = {};
+    for (const [name, data] of Object.entries(unzipSync(readCorpusFile(c.file)))) {
+        finder['curso/' + name] = data;
+        finder['__MACOSX/curso/' + name.replace(/[^/]*$/, '._$&')] = new Uint8Array(1);
+    }
+    const result = await validateBuffer(zipSync(finder));
+    expect(result.format).toBe('elpx');
+    expect(result.pages.length).toBe(c.expected.pages);
+    expect(codes(result.findings, 'error')).toEqual([]);
+    expect(codes(result.findings, 'info')).toContain('PKG025');
 });
 
 // Packages that a platform must refuse. eXeLearning opens them, so they are warnings unless the ZIP is wrong.

@@ -132,6 +132,19 @@ describe('Package validation', () => {
         expect(findings.filter((f) => f.code === 'PKG012').length).toBeGreaterThanOrEqual(2);
     });
 
+    test('what macOS adds to a ZIP is one warning for the package, not one for each file', () => {
+        const files = makeZipFiles([
+            'content.xml',
+            '__MACOSX/',
+            '__MACOSX/._content.xml',
+            '__MACOSX/html/._a.html',
+            'html/._b.html'
+        ]);
+        const extras = validatePackage(files, 'elpx').findings.filter((f) => f.code === 'PKG012');
+        expect(extras.length).toBe(1);
+        expect(extras[0].evidence.count).toBe(3);
+    });
+
     test('detects duplicate normalized paths', () => {
         const files = makeZipFiles(['content/Image.PNG', 'content/image.png']);
         // Both are non-dirs
