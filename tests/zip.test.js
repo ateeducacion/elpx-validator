@@ -1,4 +1,6 @@
 // The ZIP reader (js/core/zip.js) with what the corpus does not have: the ZIPs here are written by hand.
+const { constants, deflateRawSync } = require('node:zlib');
+
 const { deflateSync, strToU8 } = require('fflate');
 
 const { readZip, crc32 } = require('../js/core/zip');
@@ -133,6 +135,18 @@ describe('ZIP reader', () => {
         );
         const { findings } = await runFullValidation(zip);
         expect(findings.filter((f) => f.code === 'PKG024').map((f) => f.location.path)).toEqual(['a.txt']);
+    });
+
+    test('a stored block after a compressed one must give its length twice too', async () => {
+        const data = 'hello '.repeat(200);
+        // A compressed block, the empty stored block of a sync flush and a last empty stored block.
+        const head = deflateRawSync(data, { finishFlush: constants.Z_SYNC_FLUSH });
+        const read = (packed) => readZip(makeZip([{ name: 'a.txt', data, packed }])).file('a.txt');
+        const good = [...head, 1, 0, 0, 0xff, 0xff];
+        expect(await read(good).async('string')).toBe(data);
+        const bad = [...good];
+        bad[head.length - 1] ^= 1;
+        await expect(read(bad).async('string')).rejects.toThrow('DEFLATE');
     });
 
     test('a "../" in the name of a folder is path traversal too', async () => {
