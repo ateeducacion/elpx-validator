@@ -211,6 +211,7 @@ describe('ZIP reader', () => {
         } finally {
             WritableStreamDefaultWriter.prototype.write = write;
         }
+        expect(pieces.length).toBeGreaterThan(0);
         expect(Math.max(...pieces)).toBeLessThanOrEqual(64 * 1024);
         expect(pieces.reduce((sum, length) => sum + length)).toBeLessThan(packed.length);
     });
