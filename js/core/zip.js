@@ -1,6 +1,6 @@
 /**
  * ZIP reader: lists the entries of a package from the central directory and inflates them, on
- * demand, with fflate.
+ * demand, with the decoder of the platform (DecompressionStream).
  */
 (function (global, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -26,6 +26,8 @@
 
     /* DEFLATE cannot pass this ratio: a file that declares more is lying. */
     var MAX_RATIO = 1032;
+    /* What the decoder is given at a time */
+    var PIECE = 64 * 1024;
 
     // The byte order mark stays, to see the text as it is in the file.
     var utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -81,27 +83,40 @@
     }
 
     /**
-     * A stored block gives its length twice, the second time inverted. zlib checks it and fflate does
-     * not. Only the stored blocks at the start are seen: the ones after a block of another type do not
-     * start at a byte, and finding them means inflating.
+     * The bytes of a file. The decoder of the platform inflates them: it refuses damaged DEFLATE data
+     * that fflate reads, such as a stored block whose two lengths do not match. Nothing is inflated
+     * past the size that the directory declares.
      */
-    function hasBadStoredBlock(packed) {
-        for (var p = 0; p + 5 <= packed.length && (packed[p] & 6) === 0; p += 5 + length) {
-            var length = packed[p + 1] | (packed[p + 2] << 8);
-            if ((length ^ 0xffff) !== (packed[p + 3] | (packed[p + 4] << 8))) return true;
-            if (packed[p] & 1) break;
-        }
-        return false;
-    }
-
-    /** The bytes of a file. Nothing is inflated past the size that the directory declares. */
-    function inflate(packed, isStored, size) {
+    async function inflate(packed, isStored, size) {
         var wrongSize = 'its size is not the one that the ZIP declares';
-        if (size > packed.length * MAX_RATIO) throw new Error(wrongSize);
-        if (!isStored && hasBadStoredBlock(packed)) throw new Error('its DEFLATE data is damaged');
-        // The spare byte tells a file that is longer than it declares.
-        var bytes = isStored ? packed : fflate.inflateSync(packed, { out: new Uint8Array(size + 1) });
-        if (bytes.length !== size) throw new Error(wrongSize);
+        if (size > packed.length * MAX_RATIO || (isStored && packed.length !== size)) throw new Error(wrongSize);
+        if (isStored) return packed;
+        var bytes = new Uint8Array(size);
+        var length = 0;
+        var ignore = function () {};
+        var decoder = new DecompressionStream('deflate-raw');
+        var writer = decoder.writable.getWriter();
+        var reader = decoder.readable.getReader();
+        // A piece at a time, each when the one before is read: the decoder inflates all of what it is
+        // given before the size is looked at, and a piece cannot give more than 1032 times its size.
+        // What goes wrong here is also an error of read(), below.
+        (async function () {
+            for (var p = 0; p < packed.length; p += PIECE) await writer.write(packed.subarray(p, p + PIECE));
+            await writer.close();
+        })().catch(ignore);
+        for (;;) {
+            var chunk = await reader.read().catch(function () {
+                throw new Error('its DEFLATE data is damaged');
+            });
+            if (chunk.done) break;
+            if (length + chunk.value.length > size) {
+                reader.cancel().catch(ignore);
+                throw new Error(wrongSize);
+            }
+            bytes.set(chunk.value, length);
+            length += chunk.value.length;
+        }
+        if (length !== size) throw new Error(wrongSize);
         return bytes;
     }
 
@@ -171,7 +186,7 @@
             uint8array: method === 0 && compressedSize === size ? packed : null,
             /** Its contents as a 'string', in 'base64' or, for any other type, a Uint8Array. */
             async: async function (type) {
-                var contents = inflate(packed, method === 0, size);
+                var contents = await inflate(packed, method === 0, size);
                 if (type === 'string') return utf8.decode(contents);
                 if (type === 'base64') return btoa(latin1(contents));
                 return contents;
