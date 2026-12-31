@@ -135,6 +135,16 @@ describe('ZIP reader', () => {
         expect(findings.filter((f) => f.code === 'PKG024').map((f) => f.location.path)).toEqual(['a.txt']);
     });
 
+    test('a "._" file inside the only folder comes out of it with the rest, and __MACOSX/ stays', async () => {
+        const names = ['curso/content.xml', 'curso/content/resources/._logo.png', '__MACOSX/curso/._content.xml'];
+        const zip = await loadPackage(makeZip(names.map((name) => ({ name, data: '<ode/>' }))));
+        expect(Object.keys(zip.files).sort()).toEqual([
+            '__MACOSX/curso/._content.xml',
+            'content.xml',
+            'content/resources/._logo.png'
+        ]);
+    });
+
     test('a "../" in the name of a folder is path traversal too', async () => {
         const folder = { name: '../outside', madeBy: 3, attributes: (0o40755 << 16) >>> 0 };
         const zip = await loadPackage(makeZip([{ name: 'content.xml', data: '<ode/>' }, folder]));

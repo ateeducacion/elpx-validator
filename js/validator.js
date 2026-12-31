@@ -112,8 +112,13 @@
                 return name.indexOf(folder) === 0;
             });
             if (!names.length || !isWrapped) return;
-            var hasMacExtras = names.length < Object.keys(zip.files).length;
-            names.forEach(function (name) {
+            // Everything in the folder comes out of it, its "._" files too. What is left is outside: __MACOSX/.
+            var hasMacExtras = false;
+            Object.keys(zip.files).forEach(function (name) {
+                if (name.indexOf(folder) !== 0) {
+                    hasMacExtras = true;
+                    return;
+                }
                 var entry = zip.files[name];
                 delete zip.files[name];
                 entry.name = name.slice(folder.length);
